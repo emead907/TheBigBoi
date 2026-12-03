@@ -27,8 +27,8 @@ export async function POST(request: NextRequest, { params }: { params: { gym: st
   } catch {
     return NextResponse.json({ error: 'Could not read the request body.' }, { status: 400 });
   }
-  const text = String(body.body ?? body.body_plain ?? body.text ?? '');
-  const regs = parseRegistrationEmail(text);
+  let regs = parseRegistrationEmail(String(body.body_plain ?? body.body ?? body.text ?? ''));
+  if (!regs.length && body.body_html) regs = parseRegistrationEmail(String(body.body_html));
   if (!regs.length) return NextResponse.json({ ok: true, skipped: 'No class registrations found in this email.' });
 
   const received = new Date(String(body.received_at ?? ''));
