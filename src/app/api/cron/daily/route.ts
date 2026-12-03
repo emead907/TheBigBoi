@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { addDays, ymdInZone } from '@/lib/dates';
-import { partyRecipientProblem, recipientProblem, sendPartyTemplate, sendTemplate } from '@/lib/messaging';
+import { channelReady, partyRecipientProblem, recipientProblem, sendPartyTemplate, sendTemplate } from '@/lib/messaging';
+import { reminderOrder } from '@/lib/reminder-channel';
 import type { Party } from '@/lib/parties';
 import type { Gym, Template, TemplateKey, Trial } from '@/lib/types';
 
@@ -10,7 +11,7 @@ export const maxDuration = 60;
 
 /**
  * Runs once a day (see vercel.json, 23:00 UTC ≈ late afternoon in Boise):
- *  - first-day reminders for tomorrow's first days
+ *  - first-day reminders for tomorrow's first days (a text if the family agreed to texts, otherwise an email)
  *  - follow-ups for families who showed up yesterday
  *  - follow-up 2 (No-Risk First Day policy) two days after a first day
  *  - party reminders 3 days before, party thank-yous the day after
@@ -54,6 +55,17 @@ export async function GET(request: NextRequest) {
       if (!templates.length) continue;
       const { data } = await job.query();
       for (const trial of (data ?? []) as Trial[]) {
+        if (job.key === 'first_day_reminder') {
+          // One reminder per family: a text if they agreed to texts, otherwise (or if the text fails) an email.
+          let sent = false;
+          for (const template of reminderOrder(templates, trial, channelReady('sms', gym))) {
+            const res = await sendTemplate({ db, gym, trial, template, actor: 'Auto' });
+            if (res.ok) { sent = true; break; }
+            s.failed++;
+          }
+          if (sent) s[job.count]++;
+          continue;
+        }
         let sentAny = false;
         for (const template of templates) {
           if (recipientProblem(template.channel, trial)) continue; // e.g. no texting consent: skip quietly
