@@ -7,7 +7,7 @@ import { firstClassDay, matchTrial, parseRegistrationEmail } from '@/lib/sportse
 /**
  * SportsEngine "new class registrations" emails (sent here by Zapier from the gym's inbox).
  * POST /api/sportsengine/<gym-slug> with header `x-intake-key: <key from Settings>` and JSON:
- * { body: "<the email's plain text>", received_at: "<when the email arrived>" }
+ * { body_plain, body_html, received_at } (the email's text, its HTML as a fallback, and when it arrived)
  * For each registration in the email, finds the open request for that child and marks it as in
  * SportsEngine. If the request has no first day yet, sets it to the next time the class meets
  * after the email arrived (the email's own "Start Date" is the class's, not the child's).

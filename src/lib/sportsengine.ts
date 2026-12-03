@@ -63,7 +63,11 @@ export function parseDayTime(v: string): { days: number[]; time: string | null }
 
 /** Reads every "Class Registration" block in the email text. */
 export function parseRegistrationEmail(text: string): SeRegistration[] {
-  const lines = text.replace(/\r/g, '').split('\n').map(clean);
+  // HTML emails: turn block tags into line breaks before stripping the rest.
+  const plain = /<(br|p|div|td|tr|li|h\d)\b/i.test(text)
+    ? text.replace(/\n/g, ' ').replace(/<(br|\/p|\/div|\/td|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n')
+    : text;
+  const lines = plain.replace(/\r/g, '').split('\n').map(clean);
   const out: SeRegistration[] = [];
   const starts = lines.flatMap((l, i) => (/^class registration$/i.test(l) ? [i] : []));
   starts.forEach((start, n) => {

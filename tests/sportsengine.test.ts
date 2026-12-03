@@ -45,6 +45,12 @@ describe('parseRegistrationEmail', () => {
     });
     expect(regs[1]).toMatchObject({ className: 'Shining Stars', participant: 'Mia Wills', days: [1, 3], time: '4:30 PM', classStart: '2027-01-05' });
   });
+  it('reads the HTML version of the email', () => {
+    const html = `<table><tr><td><b>Class Registration</b></td></tr><tr><td>Shooting Stars</td></tr>
+      <tr><td>Participant:</td></tr><tr><td>Ruby Reed</td></tr><tr><td>Day &amp; Time:</td></tr>
+      <tr><td>Friday at 12:30 PM</td></tr><tr><td>Start Date:</td></tr><tr><td>August 11, 2025</td></tr></table>`;
+    expect(parseRegistrationEmail(html)[0]).toMatchObject({ className: 'Shooting Stars', participant: 'Ruby Reed', days: [5], time: '12:30 PM' });
+  });
   it('finds nothing in other emails', () => {
     expect(parseRegistrationEmail('Hello there')).toEqual([]);
   });
