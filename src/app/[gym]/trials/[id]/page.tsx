@@ -17,11 +17,15 @@ export const dynamic = 'force-dynamic';
 export default async function TrialPage({ params, searchParams }: { params: { gym: string; id: string }; searchParams: { send?: string } }) {
   const ctx = await getGymContext(params.gym);
   const supabase = createClient();
-  const [{ data: trialData }, { data: acts }, { data: tpls }] = await Promise.all([
+  const [{ data: trialData }, { data: acts }, { data: tpls }, { data: classRows }] = await Promise.all([
     supabase.from('trials').select('*').eq('id', params.id).eq('gym_id', ctx.gym.id).maybeSingle(),
     supabase.from('activity').select('*').eq('trial_id', params.id).order('created_at', { ascending: false }).limit(100),
     supabase.from('templates').select('*').eq('gym_id', ctx.gym.id),
+    supabase.from('trials').select('class_name').eq('gym_id', ctx.gym.id).not('class_name', 'is', null)
+      .order('received_at', { ascending: false }).limit(2000),
   ]);
+  // Class names this gym's requests already use, for the "change class" suggestions.
+  const classOptions = [...new Set((classRows ?? []).map((r) => (r.class_name ?? '').trim()).filter(Boolean))].sort();
   if (!trialData) notFound();
   const trial = trialData as Trial;
   const activity = (acts ?? []) as Activity[];
@@ -135,7 +139,7 @@ export default async function TrialPage({ params, searchParams }: { params: { gy
 
           <div className="grid gap-5 lg:grid-cols-2">
             <FamilyCard slug={ctx.gym.slug} trial={trial} age={ageOn(trial.birthday, ctx.today)} />
-            <FirstDayCard slug={ctx.gym.slug} trial={trial} className={cls.name} classDetail={cls.detail} />
+            <FirstDayCard slug={ctx.gym.slug} trial={trial} className={cls.name} classDetail={cls.detail} classOptions={classOptions} />
           </div>
 
           {jackrabbitSyncOn(ctx.gym.slug) && <AddToJackrabbitButton slug={ctx.gym.slug} id={trial.id} added={trial.in_sportsengine} />}

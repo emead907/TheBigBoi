@@ -38,7 +38,9 @@ function describe(patch: TrialPatch): string[] {
   if (has('waitlisted_at')) out.push(patch.waitlisted_at ? 'Added to the waitlist' : 'Removed from the waitlist');
   if (has('offered_at') && patch.offered_at) out.push('Spot offered from the waitlist');
   if (has('notes')) out.push('Updated notes');
-  const info = (['child_name', 'birthday', 'class_name', 'requested_time', 'parent_name', 'parent_email', 'parent_phone', 'zip'] as Editable[]).filter(has);
+  if (has('class_name')) out.push(patch.class_name ? `Class changed to ${patch.class_name}${patch.requested_time ? ` (${patch.requested_time})` : ''}` : 'Class cleared');
+  else if (has('requested_time')) out.push(patch.requested_time ? `Class day & time set to ${patch.requested_time}` : 'Class day & time cleared');
+  const info = (['child_name', 'birthday', 'parent_name', 'parent_email', 'parent_phone', 'zip'] as Editable[]).filter(has);
   if (info.length) out.push('Updated family details');
   return out;
 }

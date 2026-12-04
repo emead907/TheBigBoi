@@ -99,15 +99,19 @@ export function FamilyCard({ slug, trial, age }: { slug: string; trial: Trial; a
   );
 }
 
-export function FirstDayCard({ slug, trial, className, classDetail }: { slug: string; trial: Trial; className: string; classDetail: string }) {
+export function FirstDayCard({ slug, trial, className, classDetail, classOptions = [] }: {
+  slug: string; trial: Trial; className: string; classDetail: string; classOptions?: string[];
+}) {
   const { save, pending, note } = useSave(slug, trial.id);
   const [editing, setEditing] = useState(!trial.first_day);
   const [time, setTime] = useState(trial.first_day_time ?? '');
+  const [cls, setCls] = useState({ class_name: trial.class_name ?? '', requested_time: trial.requested_time ?? '' });
+  const classChanged = cls.class_name.trim() !== (trial.class_name ?? '') || cls.requested_time.trim() !== (trial.requested_time ?? '');
   const d = trial.first_day ? new Date(trial.first_day + 'T12:00:00Z') : null;
   const part = (o: Intl.DateTimeFormatOptions) => d!.toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
 
   return (
-    <Card eyebrow="Trial class" title="First day" action={trial.first_day ? <EditBtn on={editing} onClick={() => setEditing(!editing)} /> : undefined}>
+    <Card eyebrow="Trial class" title="First day" action={<EditBtn on={editing} onClick={() => setEditing(!editing)} />}>
       <div className="flex items-center gap-4">
         <div className={`flex h-[84px] w-[72px] shrink-0 flex-col items-center justify-center rounded-xl border-2 ${d ? 'border-navy' : 'border-dashed border-[#c7cfda]'}`}>
           {d ? (
@@ -138,6 +142,23 @@ export function FirstDayCard({ slug, trial, className, classDetail }: { slug: st
             <input id="first_day_time" className="input" placeholder="4:30 PM" value={time} onChange={(e) => setTime(e.target.value)}
               onBlur={() => time !== (trial.first_day_time ?? '') && save({ first_day_time: time || null })} />
           </div>
+          <form className="col-span-2 grid grid-cols-2 gap-3 border-t border-[#edf0f4] pt-4"
+            onSubmit={(e) => { e.preventDefault(); save({ class_name: cls.class_name.trim() || null, requested_time: cls.requested_time.trim() || null }, 'Class changed.'); }}>
+            <div className="col-span-2">
+              <label htmlFor="class_name" className="label text-[10px]">Class</label>
+              <input id="class_name" className="input" list="class-options" placeholder="Shooting Stars" value={cls.class_name}
+                onChange={(e) => setCls({ ...cls, class_name: e.target.value })} />
+              <datalist id="class-options">{classOptions.map((c) => <option key={c} value={c} />)}</datalist>
+            </div>
+            <div className="col-span-2">
+              <label htmlFor="requested_time" className="label text-[10px]">Class day &amp; time</label>
+              <input id="requested_time" className="input" placeholder="Friday at 12:30 PM" value={cls.requested_time}
+                onChange={(e) => setCls({ ...cls, requested_time: e.target.value })} />
+            </div>
+            <div className="col-span-2">
+              <button className="btn-primary" disabled={pending || !classChanged}>Save class</button>
+            </div>
+          </form>
         </div>
       )}
       <div className="mt-2">{note}</div>
