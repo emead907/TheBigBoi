@@ -88,6 +88,7 @@ export default async function ReportsPage({ params, searchParams }: { params: { 
       <PageHeader eyebrow="Performance overview" title="Reports" subtitle="See how requests move from interest to enrollment."
         right={
           <div className="flex flex-wrap items-center gap-3">
+            <Link href={`/${ctx.gym.slug}/reports/weekly`} className="btn-primary rounded-xl px-4 py-2 text-xs">Weekly report</Link>
             {ctx.gyms.length > 1 && (
               <nav className="flex rounded-xl border border-[#e3e7ee] bg-white p-1" aria-label="Gym">
                 {ctx.gyms.map((g) => (
