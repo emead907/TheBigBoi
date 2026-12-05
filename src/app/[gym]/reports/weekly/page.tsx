@@ -65,7 +65,7 @@ export default async function WeeklyReportPage({ params, searchParams }: { param
     { label: 'Trials this week', value: String(cur.trials), note: 'First days Mon–Sat' },
     { label: 'Showed', value: String(cur.showed), note: `Of this week's trials${showedPct}` },
     { label: 'Enrolled', value: String(cur.enrolled), note: 'Marked enrolled this week' },
-    { label: 'Drops', value: dash(cur.drops), note: cur.drops == null ? 'Upload the SportsEngine report below' : 'From SportsEngine' },
+    { label: 'Drops', value: dash(cur.drops), note: cur.drops == null ? 'Upload the SportsEngine report below' : 'Ending this week, from SportsEngine' },
     { label: 'Students enrolled', value: dash(cur.enrolledStudents ?? (week === thisWeek ? enrolledFromPeople : null)), note: cur.enrolledStudents != null ? 'Saved for this week' : week === thisWeek && enrolledFromPeople != null ? 'From People (not saved yet)' : 'Not saved for this week' },
   ];
   const href = (w: string) => `/${ctx.gym.slug}/reports/weekly?week=${w}`;
@@ -100,7 +100,7 @@ export default async function WeeklyReportPage({ params, searchParams }: { param
         ))}
       </div>
 
-      <WeeklyNumbersForm key={week} slug={ctx.gym.slug} week={week} weekLabel={label(week)}
+      <WeeklyNumbersForm key={week} slug={ctx.gym.slug} week={week} weekLabel={label(week)} asOf={week === thisWeek ? ctx.today : weekEnd(week)}
         saved={curSaved ? { drops: curSaved.drops, drop_names: curSaved.drop_names ?? [], enrolled: curSaved.enrolled, file_name: curSaved.file_name, updated_by: curSaved.updated_by } : null}
         enrolledFromPeople={week === thisWeek ? enrolledFromPeople : null} />
 
