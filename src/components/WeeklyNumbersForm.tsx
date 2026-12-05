@@ -1,13 +1,13 @@
 'use client';
 import { useState, useTransition } from 'react';
-import readXlsxFile from 'read-excel-file/browser';
-import { parseCsv, parseDropsReport, type ParsedDrops } from '@/lib/weekly';
+import { readTableFile, TABLE_FILES } from '@/lib/read-table';
+import { parseDropsReport, type ParsedDrops } from '@/lib/weekly';
 import { saveWeeklyNumbers } from '@/app/[gym]/reports/weekly/actions';
 import { Card } from './ui';
 
 /** Upload the week's SportsEngine drops report, check the count, and save it with the enrolled count. */
-export default function WeeklyNumbersForm({ slug, week, weekLabel, saved, enrolledFromPeople }: {
-  slug: string; week: string; weekLabel: string;
+export default function WeeklyNumbersForm({ slug, week, weekLabel, asOf, saved, enrolledFromPeople }: {
+  slug: string; week: string; weekLabel: string; asOf: string;
   saved: { drops: number | null; drop_names: string[]; enrolled: number | null; file_name: string | null; updated_by: string | null } | null;
   enrolledFromPeople: number | null;
 }) {
@@ -22,16 +22,12 @@ export default function WeeklyNumbersForm({ slug, week, weekLabel, saved, enroll
   async function read(f: File) {
     setError(''); setParsed(null); setMsg(null); setFile(f.name);
     try {
-      let table: unknown[][];
-      if (/\.csv$/i.test(f.name)) table = parseCsv(await f.text());
-      else if (/\.xlsx$/i.test(f.name)) {
-        const sheets = await (readXlsxFile as unknown as (f: File) => Promise<{ data: unknown[][] }[] | unknown[][]>)(f);
-        table = Array.isArray(sheets) && sheets.length && !Array.isArray(sheets[0]) ? (sheets as { data: unknown[][] }[])[0].data : (sheets as unknown[][]);
-      } else { setError('Choose an .xlsx or .csv file. If SportsEngine gives you an .xls, open it in Excel, Numbers or Google Sheets and save it as .xlsx first.'); return; }
-      const p = parseDropsReport(table, week);
-      if (!p.total) { setError(p.warning ?? 'No drops found in that file.'); return; }
+      const table = await readTableFile(f);
+      const p = parseDropsReport(table, week, asOf);
+      if (p.warning) { setError(p.warning); return; }
       setParsed(p);
       setDrops(String(p.rows.length));
+      if (p.students != null) setEnrolled(String(p.students));
     } catch (e) { setError(`Could not read that file: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
@@ -49,17 +45,17 @@ export default function WeeklyNumbersForm({ slug, week, weekLabel, saved, enroll
   return (
     <Card eyebrow="SportsEngine" title={`Drops and enrolled students · ${weekLabel}`}>
       <label htmlFor="drops-file" className="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-[#c7cfda] px-6 py-6 text-center hover:border-navy">
-        <span className="font-semibold text-navy">{file || 'Upload this week’s SportsEngine drops report (.xlsx or .csv)'}</span>
-        <span className="text-xs text-slate-brand">The Hub counts the drops dated Monday to Saturday of this week. You can fix the number before saving.</span>
-        <input id="drops-file" type="file" accept=".xlsx,.csv" className="sr-only" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+        <span className="font-semibold text-navy">{file || 'Upload this week’s SportsEngine New Registrations report'}</span>
+        <span className="text-xs text-slate-brand">The .xls straight from SportsEngine works. The Hub counts drops ending Monday to Saturday of this week and the students in an active class. You can fix either number before saving.</span>
+        <input id="drops-file" type="file" accept={TABLE_FILES} className="sr-only" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
       </label>
       {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       {parsed && (
         <p className="mt-3 text-sm text-slate-brand">
           {parsed.byDate
-            ? <>Found <strong className="text-[#1b2433]">{parsed.rows.length}</strong> drops this week ({parsed.total} in the file).</>
+            ? <><strong className="text-[#1b2433]">{parsed.rows.length}</strong> drop{parsed.rows.length === 1 ? '' : 's'} end this week ({parsed.total} drop{parsed.total === 1 ? '' : 's'} in the file in all).</>
             : <>This report has no drop date column, so every row counts: <strong className="text-[#1b2433]">{parsed.rows.length}</strong> drops.</>}
-          {parsed.warning && <span className="mt-1 block text-[#8a5300]">{parsed.warning}</span>}
+          {parsed.students != null && <> <strong className="text-[#1b2433]">{parsed.students}</strong> students in an active class.</>}
         </p>
       )}
       {names.length > 0 && (
@@ -69,7 +65,7 @@ export default function WeeklyNumbersForm({ slug, week, weekLabel, saved, enroll
         </details>
       )}
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
-        <label className="text-sm font-semibold">Drops this week
+        <label className="text-sm font-semibold">Drops ending this week
           <input type="number" min={0} inputMode="numeric" value={drops} onChange={(e) => setDrops(e.target.value)} className="input mt-1 w-full" />
         </label>
         <label className="text-sm font-semibold">Students currently enrolled

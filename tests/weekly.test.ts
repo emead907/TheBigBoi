@@ -52,11 +52,14 @@ describe('parseDropsReport', () => {
       ['Smith, Ava', 'Shining Stars', 'S: 9/1/2026 D: 12/2/2026'],
       ['Jones, Max', 'Ninja 1', 'S: 9/1/2026 D: 11/20/2026'],
       ['Lee, Mia', 'Twinkling', 'S: 9/1/2026 D: 12/5/2026'],
+      ['Ray, Zoe', 'Twinkling', 'S: 9/1/2026\nD: 12/6/2026'],
+      ['Kim, Leo', 'Twinkling', 'S: 9/1/2026 D: 12/7/2026'],
     ];
     const r = parseDropsReport(table, MON);
     expect(r.byDate).toBe(true);
-    expect(r.total).toBe(3);
-    expect(r.rows.map((x) => x.name)).toEqual(['Ava Smith', 'Mia Lee']);
+    expect(r.total).toBe(5);
+    expect(r.rows.map((x) => x.name)).toEqual(['Ava Smith', 'Mia Lee', 'Zoe Ray']); // Sunday counts with the week it ends
+    expect(r.students).toBe(2); // Zoe and Leo are still in class on Saturday
     expect(r.rows[0].className).toBe('Shining Stars');
   });
   it('reads a separate drop date column and first/last names', () => {
@@ -71,6 +74,17 @@ describe('parseDropsReport', () => {
     const r = parseDropsReport([['Participant', 'Class'], ['Ava Smith', 'Stars'], ['Max Jones', 'Ninja'], ['', ''], ['Total', '2']], MON);
     expect(r.byDate).toBe(false);
     expect(r.rows).toHaveLength(2);
+  });
+  it('counts students in an active class, once each, leaving out waitlists and upcoming starts', () => {
+    const r = parseDropsReport([
+      ['Member', 'Member DOB', 'Registered Class', 'Waitlist', 'Start/Drop Date'],
+      ['Smith, Ava', '01/01/2018', 'Stars', 'No', 'S: 09/01/2026'],
+      ['Smith, Ava', '01/01/2018', 'Tumbling', 'No', 'S: 09/01/2026'],
+      ['Jones, Max', '02/02/2017', 'Ninja', 'Yes', 'S: 09/01/2026 D: 12/02/2026'],
+      ['Lee, Mia', '03/03/2019', 'Stars', 'No', 'S: 12/10/2026'],
+    ], MON, '2026-12-05');
+    expect(r.students).toBe(1);
+    expect(r.rows).toEqual([]); // a waitlist spot ending isn't a drop
   });
   it('explains when it is not the right file', () => {
     expect(parseDropsReport([['Foo', 'Bar'], ['1', '2']], MON).warning).toMatch(/name column/);

@@ -4,6 +4,7 @@
  */
 import { addDays, ymdInZone } from './dates';
 import { parseDateLoose } from './parse';
+import { regState } from './people';
 import type { Trial } from './types';
 
 /** The Monday of the week a day belongs to. Sunday counts with the week that just ended. */
@@ -73,6 +74,8 @@ export interface ParsedDrops {
   /** Rows in the file with a name, before keeping only this week. */
   total: number;
   warning: string | null;
+  /** Students in an active class on `asOf`, when the report has start dates (the New Registrations report). */
+  students: number | null;
 }
 
 /** "Last, First" → "First Last" */
@@ -82,51 +85,48 @@ const fullName = (s: string) => {
 };
 
 /**
- * Reads a SportsEngine / GoMotion report of drops (CSV or Excel, already turned into rows).
- * Finds the name column and, if there is one, the drop date column; counts the drops dated
- * Monday through Saturday of the given week.
+ * Reads a SportsEngine / GoMotion report (CSV or Excel, already turned into rows), usually the
+ * New Registrations report. Its "Start/Drop Date" cell reads "S: 08/01/2026 D: 12/24/2026"; the
+ * drop date is the day the class ends for that child, often weeks ahead. Counts the drops ending
+ * Monday through Saturday of the given week (or the Sunday after it), and the students in an active class on `asOf`.
  */
-export function parseDropsReport(table: unknown[][], monday: string): ParsedDrops {
-  const empty = (warning: string): ParsedDrops => ({ rows: [], byDate: false, total: 0, warning });
+export function parseDropsReport(table: unknown[][], monday: string, asOf: string = weekEnd(monday)): ParsedDrops {
+  const empty = (warning: string): ParsedDrops => ({ rows: [], byDate: false, total: 0, warning, students: null });
   const hi = table.slice(0, 15).findIndex((r) => r.some((c) => [...NAME, ...FIRST].includes(norm(c))));
   if (hi < 0) return empty('Could not find a name column (like Member or Participant). Is this the drops report?');
   const h = table[hi].map(norm);
   const find = (names: string[]) => h.findIndex((x) => names.includes(x));
   const nameAt = find(NAME), firstAt = find(FIRST), lastAt = find(LAST), classAt = find(CLASS);
   const startDropAt = h.indexOf('startdropdate');
+  const dobAt = h.findIndex((x) => ['memberdob', 'dob', 'birthday', 'dateofbirth'].includes(x));
+  const waitAt = h.indexOf('waitlist');
+  const active = new Set<string>();
   const dateAt = startDropAt >= 0 ? startDropAt : h.findIndex(isDropDate);
 
   const all: DropRow[] = [];
   for (const r of table.slice(hi + 1)) {
     const name = nameAt >= 0 ? fullName(cell(r[nameAt])) : [cell(r[firstAt]), lastAt >= 0 ? cell(r[lastAt]) : ''].join(' ').trim();
     if (!name || /^total/i.test(name)) continue;
+    const waitlisted = waitAt >= 0 && /^y/i.test(cell(r[waitAt]));
     let date: string | null = null;
     if (dateAt >= 0) {
       const raw = cell(r[dateAt]);
       date = parseDateLoose(startDropAt >= 0 ? (raw.match(/D:\s*([\d/-]+)/)?.[1] ?? '') : raw);
     }
+    if (startDropAt >= 0) {
+      const start = parseDateLoose(cell(r[startDropAt]).match(/S:\s*([\d/-]+)/)?.[1] ?? '');
+      if (regState({ waitlisted, start_date: start, drop_date: date }, asOf) === 'active') {
+        active.add(`${name.toLowerCase()}|${dobAt >= 0 ? cell(r[dobAt]) : ''}`);
+      }
+    }
+    if (waitlisted) continue; // a waitlist spot ending isn't a drop
     all.push({ name, className: classAt >= 0 ? cell(r[classAt]) || null : null, date });
   }
-  if (!all.length) return empty('No people found in that file.');
-  if (dateAt < 0) return { rows: all, byDate: false, total: all.length, warning: null };
-  const rows = all.filter((d) => inWeek(d.date, monday));
-  return {
-    rows, byDate: true, total: all.length,
-    warning: rows.length ? null : `None of the ${all.length} drops in this file are dated ${monday} to ${weekEnd(monday)}. Check you picked the right week.`,
-  };
-}
-
-/** Small CSV reader (handles quoted fields and commas inside quotes). */
-export function parseCsv(text: string): string[][] {
-  const rows: string[][] = []; let row: string[] = []; let c = ''; let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) { if (ch === '"' && text[i + 1] === '"') { c += '"'; i++; } else if (ch === '"') q = false; else c += ch; }
-    else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(c); c = ''; }
-    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(c); rows.push(row); row = []; c = ''; }
-    else c += ch;
-  }
-  if (c || row.length) { row.push(c); rows.push(row); }
-  return rows;
+  const students = startDropAt >= 0 ? active.size : null;
+  if (!all.length && students == null) return empty('No people found in that file.');
+  if (dateAt < 0) return { rows: all, byDate: false, total: all.length, warning: null, students };
+  const dropped = all.filter((d) => d.date);
+  // A drop dated Sunday counts with the week it ends, so none fall between weeks.
+  const rows = dropped.filter((d) => d.date! >= monday && d.date! <= addDays(monday, 6));
+  return { rows, byDate: true, total: dropped.length, warning: null, students };
 }

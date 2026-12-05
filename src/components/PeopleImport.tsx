@@ -1,25 +1,10 @@
 'use client';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
-import readXlsxFile from 'read-excel-file/browser';
 import { isRegistrationsReport, parseGoMotion, parseRegistrations, type ParsedPeople, type RegistrationRow } from '@/lib/people';
 import { importPeople, importRegistrations, type ImportResult, type RegImportResult } from '@/app/[gym]/people/actions';
 import { Card } from './ui';
-
-/** Small CSV reader (handles quoted fields and commas inside quotes). */
-function parseCsv(text: string): string[][] {
-  const rows: string[][] = []; let row: string[] = []; let cell = ''; let q = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (q) { if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
-    else if (ch === '"') q = true;
-    else if (ch === ',') { row.push(cell); cell = ''; }
-    else if (ch === '\n' || ch === '\r') { if (ch === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
-    else cell += ch;
-  }
-  if (cell || row.length) { row.push(cell); rows.push(row); }
-  return rows;
-}
+import { readTableFile, TABLE_FILES } from '@/lib/read-table';
 
 export default function PeopleImport({ slug, gymName }: { slug: string; gymName: string }) {
   const [file, setFile] = useState('');
@@ -33,12 +18,7 @@ export default function PeopleImport({ slug, gymName }: { slug: string; gymName:
   async function read(f: File) {
     setError(''); setParsed(null); setResult(null); setRegs(null); setRegResult(null); setFile(f.name);
     try {
-      let table: unknown[][];
-      if (/\.csv$/i.test(f.name)) table = parseCsv(await f.text());
-      else if (/\.xlsx$/i.test(f.name)) {
-        const sheets = await (readXlsxFile as unknown as (f: File) => Promise<{ data: unknown[][] }[] | unknown[][]>)(f);
-        table = Array.isArray(sheets) && sheets.length && !Array.isArray(sheets[0]) ? (sheets as { data: unknown[][] }[])[0].data : (sheets as unknown[][]);
-      } else { setError('Choose an .xlsx or .csv file. GoMotion reports download as .xls: open the file in Excel, Numbers or Google Sheets and save or download it as .xlsx first.'); return; }
+      const table = await readTableFile(f);
       if (isRegistrationsReport(table)) {
         const r = parseRegistrations(table);
         if (!r.rows.length) setError(r.warnings[0] ?? 'No registrations found in that file.'); else setRegs(r.rows);
@@ -54,9 +34,9 @@ export default function PeopleImport({ slug, gymName }: { slug: string; gymName:
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
       <Card eyebrow="Step 1" title="Choose the file">
         <label htmlFor="people-file" className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#c7cfda] px-6 py-10 text-center hover:border-navy">
-          <span className="font-semibold text-navy">{file || 'Choose a GoMotion export (.xlsx or .csv)'}</span>
+          <span className="font-semibold text-navy">{file || 'Choose a GoMotion export (.xls, .xlsx or .csv)'}</span>
           <span className="text-xs text-slate-brand">Include the account columns (name, email, phones) and the member columns (name, birthday, gender, class).</span>
-          <input id="people-file" type="file" accept=".xlsx,.csv" className="sr-only" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
+          <input id="people-file" type="file" accept={TABLE_FILES} className="sr-only" onChange={(e) => e.target.files?.[0] && read(e.target.files[0])} />
         </label>
         {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         {regs && (
