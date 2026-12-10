@@ -8,9 +8,10 @@ import { timingSafeEqual } from 'crypto';
  *    and reports back to /api/jackrabbit/added.
  *  - Zapier's Jackrabbit "Student Enrolled" trigger posts to
  *    /api/jackrabbit/enrollment, which schedules the matching request.
- * For now only the Nampa hub has these turned on.
+ * On for both Nest hubs (Nampa and Eagle share one Jackrabbit account; the
+ * Jackrabbit location on each gym row decides which hub an enrollment goes to).
  */
-export const JACKRABBIT_SYNC_HUBS = new Set(['gym-nest']);
+export const JACKRABBIT_SYNC_HUBS = new Set(['gym-nest', 'gym-nest-eagle']);
 export const jackrabbitSyncOn = (slug: string) => JACKRABBIT_SYNC_HUBS.has(slug);
 
 /** "Mary Ann Smith" → { first: "Mary Ann", last: "Smith" } */
