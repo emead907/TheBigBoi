@@ -5,9 +5,11 @@ import 'server-only';
  * posts each email to a Zapier workflow ("Hub email via Gmail",
  * GMAIL_RELAY_HOOK_URL), which sends it from that gym's connected Gmail.
  * No domain setup needed, and replies land in that Gmail inbox.
- * For now only the Nampa hub does this.
+ * No hub uses this right now: every hub sends through Resend (the Nests from
+ * hello@thegymnestnampa.com / hello@thegymnesteagle.com, set in each hub's Settings).
+ * Add a hub's slug here to send through Gmail instead.
  */
-export const GMAIL_RELAY_HUBS = new Set(['gym-nest']);
+export const GMAIL_RELAY_HUBS = new Set<string>([]);
 export const gmailRelayOn = (slug: string) => GMAIL_RELAY_HUBS.has(slug);
 
 export async function sendViaGmail(opts: { gym: string; fromName: string; replyTo: string | null; to: string; subject: string; html: string; text: string }): Promise<string> {

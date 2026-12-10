@@ -33,7 +33,7 @@ Other features: staff logins with an activity log of who did what, email (Resend
 7. **Project Settings → API:** copy the URL, the `anon` key and the `service_role` key for step 3.
 
 ### 2. Resend (email)
-1. Sign up at resend.com and add the domain **gymstarsidaho.com** (and **thegymneststudio.com** for The Gym Nest). Add the DNS records it shows you wherever those domains are managed.
+1. Sign up at resend.com and add the domains **gymstarsidaho.com**, **thegymnestnampa.com** and **thegymnesteagle.com**. Add the DNS records it shows you wherever those domains are managed.
 2. Create an API key.
 3. In the app, go to **Settings → Gym details → Send emails from** and use an address on that domain, such as `Gym Stars Gymnastics <hello@gymstarsidaho.com>`. Parent replies go to the reply-to email.
 
